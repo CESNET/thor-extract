@@ -42,6 +42,8 @@ quirk for quirk. Verified 2026‑11‑09: 3 000 rows of `dataset_v3_analytic` th
 8. `data/` moved from `python/extractor/data/` to `src/extractor/data/` so it travels with the
    package.
 
+9. `transformations/rdap_ip.py` — `rdap_ip_version="fixed"` accepts mapped text and numeric families, skips unknown versions, and preserves zero-length prefix minima. The default reproduces upstream feature values for existing models.
+
 Known upstream issues kept as features (they change model input, so they are flags, not fixes):
 `dns_dnssec_score` is never computed (DNSSEC is not collected) and `html_num_of_tags` counts
 distinct tag names, not tags.

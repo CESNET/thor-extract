@@ -26,6 +26,7 @@ LOCAL_PATCHES = (
     "extractor: extract_features() refuses to run before init_transformations()",
     "_helpers: EXTRACTION_DATE is honoured by todays_midnight_timestamp() so a rebuild can be "
     "reproducible",
+    "rdap_ip: opt-in family classification and prefix extrema via rdap_ip_version=fixed",
     "html: the tag index is built in one pass over the tree instead of soup.find_all(name) per "
     "tag name (same lists, same order, ~4x faster)",
     "html: selectors that upstream passes as 'attr=\"value\"' to get_elements() are matched "

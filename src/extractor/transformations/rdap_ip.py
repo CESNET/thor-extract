@@ -11,7 +11,7 @@ from extractor.transformations.base_transformation import Transformation
 from ._helpers import get_normalized_entropy
 
 
-def get_rdap_ip_features(ip_data):
+def get_rdap_ip_features(ip_data, *, fixed=False):
     ip_v4_count = 0
     ip_v6_count = 0
 
@@ -26,9 +26,10 @@ def get_rdap_ip_features(ip_data):
     rdap_ip_sum_administrative_email_len = 0
     rdap_ip_sum_administrative_email_entropy = 0
 
-    ip_shortest_v4_prefix_len = 0
+    empty_prefix = None if fixed else 0
+    ip_shortest_v4_prefix_len = empty_prefix
     ip_longest_v4_prefix_len = 0
-    ip_shortest_v6_prefix_len = 0
+    ip_shortest_v6_prefix_len = empty_prefix
     ip_longest_v6_prefix_len = 0
 
     if ip_data is not None:
@@ -36,8 +37,15 @@ def get_rdap_ip_features(ip_data):
         for ip in ip_data:
             if ip["rdap"] is not None:
                 # Examine IP and network information
-                if ip["rdap"]["ip_version"] is not None:
-                    ip_version = ip["rdap"]["ip_version"]
+                ip_version = ip["rdap"]["ip_version"]
+                if fixed:
+                    if ip_version in (4, "4"):
+                        ip_version = 4
+                    elif ip_version in (6, "6"):
+                        ip_version = 6
+                    else:
+                        ip_version = None
+                if ip_version is not None:
                     if ip_version == 4:
                         ip_v4_count += 1
                     else:
@@ -47,7 +55,7 @@ def get_rdap_ip_features(ip_data):
                         prefix_len = ip["rdap"]["network"].prefixlen
 
                         if ip_version == 4:  # IPv4
-                            if ip_shortest_v4_prefix_len == 0:
+                            if ip_shortest_v4_prefix_len == empty_prefix:
                                 ip_shortest_v4_prefix_len = prefix_len
                             if ip_longest_v4_prefix_len == 0:
                                 ip_longest_v4_prefix_len = prefix_len
@@ -56,7 +64,7 @@ def get_rdap_ip_features(ip_data):
                             if prefix_len > ip_longest_v4_prefix_len:
                                 ip_longest_v4_prefix_len = prefix_len
                         else:  # IPv6
-                            if ip_shortest_v6_prefix_len == 0:
+                            if ip_shortest_v6_prefix_len == empty_prefix:
                                 ip_shortest_v6_prefix_len = prefix_len
                             if ip_longest_v6_prefix_len == 0:
                                 ip_longest_v6_prefix_len = prefix_len
@@ -90,19 +98,25 @@ def get_rdap_ip_features(ip_data):
                 rdap_ip_avg_administrative_email_entropy = rdap_ip_sum_administrative_email_entropy / ip_count
 
     return ip_v4_count, ip_v6_count, \
-        ip_shortest_v4_prefix_len, ip_longest_v4_prefix_len, ip_shortest_v6_prefix_len, ip_longest_v6_prefix_len, \
+        ip_shortest_v4_prefix_len or 0, ip_longest_v4_prefix_len, ip_shortest_v6_prefix_len or 0, ip_longest_v6_prefix_len, \
         rdap_ip_avg_administrative_name_len, rdap_ip_avg_administrative_name_entropy, \
         rdap_ip_avg_administrative_email_len, rdap_ip_avg_administrative_email_entropy,
 
 
 class RDAPAddressTransformation(Transformation):
+    def __init__(self, config):
+        mode = config.get("rdap_ip_version", "upstream")
+        if mode not in ("upstream", "fixed"):
+            raise ValueError(f"Unknown rdap_ip_version: {mode!r}")
+        self.fixed = mode == "fixed"
+
     def transform(self, df: DataFrame) -> DataFrame:
         df["rdap_ip_v4_count"], df["rdap_ip_v6_count"], \
             df["rdap_ip_shortest_v4_prefix_len"], df["rdap_ip_longest_v4_prefix_len"], \
             df["rdap_ip_shortest_v6_prefix_len"], df["rdap_ip_longest_v6_prefix_len"], \
             df["rdap_ip_avg_admin_name_len"], df["rdap_ip_avg_admin_name_entropy"], \
             df["rdap_ip_avg_admin_email_len"], df["rdap_ip_avg_admin_email_entropy"], \
-            = zip(*df["ip_data"].apply(get_rdap_ip_features))
+            = zip(*df["ip_data"].apply(get_rdap_ip_features, fixed=self.fixed))
 
         return df
 

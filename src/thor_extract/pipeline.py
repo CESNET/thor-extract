@@ -62,6 +62,7 @@ class BuildConfig:
     plugins: tuple[str, ...] = ()
     limit: int | None = None
     overwrite: bool = False
+    rdap_ip_version: str = "upstream"
 
 
 @dataclass
@@ -83,6 +84,7 @@ def init_extractor(config: BuildConfig):
     dr_config: dict[str, Any] = {
         "data_dir": str(engine.DATA_DIR) + "/",
         "dnskey_source": config.dnskey_source,
+        "rdap_ip_version": config.rdap_ip_version,
         "html_selectors": config.html_selectors,
     }
     if config.enabled_transformations is not None:
@@ -307,6 +309,7 @@ def _write_manifest(input_path, output_path, config, stats, features, extra, dr)
             "commit": engine.UPSTREAM_COMMIT,
             "localPatches": list(engine.LOCAL_PATCHES),
             "dnskeySource": config.dnskey_source,
+            "rdapIpVersion": config.rdap_ip_version,
             "htmlSelectors": config.html_selectors,
             "extractionDate": (config.extraction_date or date.today()).isoformat(),
             "enabledTransformations": (
