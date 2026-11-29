@@ -40,3 +40,15 @@ Notes that cost time if missed:
 - Row identity is `domain`; rows without it are dropped and counted, and the
   output is joined back on the domain, so a row the extractor refuses cannot
   shift the feature vector onto the next domain.
+
+### TLS certificate expiry
+
+`features --tls-expiry upstream` (default) uses extraction-day midnight, rounds
+remaining time to days and stops at the first expired certificate.
+`--tls-expiry collection` compares the optional `tls_collectedAt` instant with
+each certificate's inclusive UTC `not_valid_after`. Any certificate past its end
+sets `tls_expired_chain` to 1. This flag measures expiry only. Static TLS
+features include expired certificates. An absent column, null, invalid value or
+timestamp without a timezone yields a null expiry flag. Other collectors' times
+and `--extraction-date` have no effect on TLS features in this mode.
+Both modes use the same output schema. The manifest records `extractor.tlsExpiry`.

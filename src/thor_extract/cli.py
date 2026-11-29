@@ -68,6 +68,7 @@ def _features(args: argparse.Namespace) -> int:
         dnskey_source=args.dnskey_source,
         html_selectors=args.html_selectors,
         enabled_transformations=_csv(args.transformations) if args.transformations else None,
+        tls_expiry=args.tls_expiry,
         extraction_date=args.extraction_date,
         passthrough=_csv(args.with_columns) if args.with_columns else (),
         limit=args.limit,
@@ -122,6 +123,10 @@ def main(argv: list[str] | None = None) -> int:
         default="upstream",
         help="'upstream' reproduces the always-empty attribute-value selectors, "
         "'fixed' matches them (10 html_* features)",
+    )
+    features.add_argument(
+        "--tls-expiry", choices=("upstream", "collection"), default="upstream",
+        help="use upstream expiry or compare each certificate with tls_collectedAt",
     )
     features.add_argument("--transformations", help="comma-separated subset of extractor transformations")
     features.add_argument("--extraction-date", type=date.fromisoformat, help="pin the run date (YYYY-MM-DD)")

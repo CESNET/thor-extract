@@ -10,7 +10,7 @@ import datetime
 from cryptography import x509
 from cryptography.x509 import Certificate, ExtensionNotFound, ObjectIdentifier, Extension
 from cryptography.x509.oid import ExtensionOID, NameOID
-from pandas import DataFrame, Series
+from pandas import DataFrame, Series, to_datetime
 from pandas.errors import OutOfBoundsDatetime
 
 from extractor.transformations.base_transformation import Transformation
@@ -62,7 +62,15 @@ def _encode_policy(oid: ObjectIdentifier):
     return encoded % 2147483647
 
 
-def _make_tls_features(tls_data: dict, collection_date: datetime.datetime):
+def _collection_time(value):
+    if isinstance(value, str):
+        value = to_datetime(value, format="ISO8601", errors="coerce")
+    if isinstance(value, datetime.datetime) and value.tzinfo is not None and value.utcoffset() is not None:
+        return value.astimezone(datetime.timezone.utc)
+    return None
+
+
+def _make_tls_features(tls_data: dict, collection_date: datetime.datetime | None, use_collection=False):
     row = Series(dtype=object, index=TLSTransformation.all_columns)
 
     if tls_data is None:
@@ -78,18 +86,18 @@ def _make_tls_features(tls_data: dict, collection_date: datetime.datetime):
 
     # ROOT CERTIFICATE #
     root_crt_validity_len = -1
-    root_crt_lifetime = -1
     # root_crt_time_to_expire = -1
 
     # LEAF CERTIFICATE #
     leaf_crt_validity_len = -1
-    leaf_crt_lifetime = -1
     # leaf_cert_time_to_live = -1
 
     # BASIC FEATURES #
     mean_cert_len = -1
     broken_chain = 0
-    expired_chain = 0
+    if use_collection:
+        collection_date = _collection_time(tls_data.get("collectedAt"))
+    expired_chain = None if collection_date is None else 0
 
     # EXTENSION FEATURES #
     total_extension_count = -1
@@ -151,27 +159,24 @@ def _make_tls_features(tls_data: dict, collection_date: datetime.datetime):
             elif attr.oid == NameOID.COUNTRY_NAME:
                 country = attr.value
 
-        try:
-            lifetime = round((collection_date - valid_from).total_seconds() / (60 * 60 * 24))
-        except OutOfBoundsDatetime:
-            # print(certificate['validity_start'], collection_date)
-            lifetime = -1
+        if use_collection:
+            if collection_date is not None and collection_date > valid_to:
+                expired_chain = 1
+        else:
+            try:
+                time_to_expire = round((valid_to - collection_date).total_seconds() / (60 * 60 * 24))
+            except OutOfBoundsDatetime:
+                # print(certificate['validity_end'], collection_date)
+                time_to_expire = -1
 
-        try:
-            time_to_expire = round((valid_to - collection_date).total_seconds() / (60 * 60 * 24))
-        except OutOfBoundsDatetime:
-            # print(certificate['validity_end'], collection_date)
-            time_to_expire = -1
-
-        if time_to_expire < 0:
-            expired_chain = 1
-            break
+            if time_to_expire < 0:
+                expired_chain = 1
+                break
 
         if cert_counter == 1:
             # The leaf certificate comes first
             leaf_cert_organization = organization
             leaf_crt_validity_len = validity_len
-            leaf_crt_lifetime = lifetime
             # leaf_cert_time_to_live = time_to_expire
             if _cert_is_self_signed(cert):
                 is_self_signed = 1
@@ -179,7 +184,6 @@ def _make_tls_features(tls_data: dict, collection_date: datetime.datetime):
             # The root certificate comes last
             root_cert_organization = organization
             root_crt_validity_len = validity_len
-            root_crt_lifetime = lifetime
             # root_crt_time_to_expire = time_to_expire
 
         if common_name is not None:
@@ -306,9 +310,15 @@ class TLSTransformation(Transformation):
     }
     all_columns = list(_col_names.keys())
 
+    def __init__(self, config):
+        mode = config.get("tls_expiry", "upstream")
+        if mode not in ("upstream", "collection"):
+            raise ValueError(f"unknown tls_expiry mode: {mode!r}")
+        self.use_collection = mode == "collection"
+
     def transform(self, df: DataFrame) -> DataFrame:
-        date = todays_midnight_timestamp()
-        df[TLSTransformation.all_columns] = df["tls"].apply(_make_tls_features, args=(date,))
+        date = None if self.use_collection else todays_midnight_timestamp()
+        df[TLSTransformation.all_columns] = df["tls"].apply(_make_tls_features, args=(date, self.use_collection))
         return df
 
     @property

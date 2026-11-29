@@ -326,6 +326,7 @@ class CompatibilityTransformation:
         return {
             "cipher": tls["cipher"],
             "protocol": tls["protocol"],
+            "collectedAt": get_safe(data, "tlsResult.collectedAt"),
             "count": len(certs),
             "certificates": [make_certificate(x) for x in certs]
         }

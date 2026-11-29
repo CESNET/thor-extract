@@ -62,6 +62,7 @@ class BuildConfig:
     plugins: tuple[str, ...] = ()
     limit: int | None = None
     overwrite: bool = False
+    tls_expiry: str = "upstream"
 
 
 @dataclass
@@ -83,6 +84,7 @@ def init_extractor(config: BuildConfig):
     dr_config: dict[str, Any] = {
         "data_dir": str(engine.DATA_DIR) + "/",
         "dnskey_source": config.dnskey_source,
+        "tls_expiry": config.tls_expiry,
         "html_selectors": config.html_selectors,
     }
     if config.enabled_transformations is not None:
@@ -233,6 +235,8 @@ def build(input_path: Path, output_path: Path, config: BuildConfig) -> BuildStat
     )
 
     input_columns = list(mapping.REQUIRED_COLUMNS) + extra
+    if config.tls_expiry == "collection" and "tls_collectedAt" in input_names and "tls_collectedAt" not in input_columns:
+        input_columns.append("tls_collectedAt")
     total = pf.metadata.num_rows if config.limit is None else min(pf.metadata.num_rows, config.limit)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -307,6 +311,7 @@ def _write_manifest(input_path, output_path, config, stats, features, extra, dr)
             "commit": engine.UPSTREAM_COMMIT,
             "localPatches": list(engine.LOCAL_PATCHES),
             "dnskeySource": config.dnskey_source,
+            "tlsExpiry": config.tls_expiry,
             "htmlSelectors": config.html_selectors,
             "extractionDate": (config.extraction_date or date.today()).isoformat(),
             "enabledTransformations": (
