@@ -16,8 +16,8 @@ fixes we need live in code we can test instead of a `sys.path` shim over a submo
 
 ## Defaults = upstream
 
-`dnskey_source="dnsdata"` and `html_selectors="upstream"` reproduce the original behaviour,
-quirk for quirk. Verified 2026‑11‑09: 3 000 rows of `dataset_v3_analytic` through the fork are
+`dnskey_source="dnsdata"`, `html_selectors="upstream"`, and `rdap_ip_version="upstream"`
+reproduce the original feature values. Earlier parity check on 2026‑11‑09: 3 000 rows of `dataset_v3_analytic` through the fork are
 **table-equal** (264 columns, schema included) to the same run through the submodule.
 
 ## Local patches (exhaustive)
@@ -42,7 +42,12 @@ quirk for quirk. Verified 2026‑11‑09: 3 000 rows of `dataset_v3_analytic` th
 8. `data/` moved from `python/extractor/data/` to `src/extractor/data/` so it travels with the
    package.
 
-9. `compat.py` and `transformations/tls.py` support opt-in expiry at TLS collection time,
+9. `transformations/rdap_ip.py` — `rdap_ip_version="fixed"` accepts mapped text and numeric families.
+   Unknown versions contribute to neither family’s count or prefix extrema. Administrative
+   name and email averages still use all IP entries, including those with unknown versions.
+   A /0 remains a valid minimum during aggregation. The output schema represents both a /0
+   minimum and a missing network with 0.
+10. `compat.py` and `transformations/tls.py` support opt-in expiry at TLS collection time,
    retaining static features for expired certificates and omitting the unused certificate lifetime calculation (see `docs/input-mapping.md`).
 
 Known upstream issues kept as features (they change model input, so they are flags, not fixes):

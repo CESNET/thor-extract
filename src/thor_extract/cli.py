@@ -66,6 +66,7 @@ def _features(args: argparse.Namespace) -> int:
     config = pipeline.BuildConfig(
         batch_size=args.batch_size,
         dnskey_source=args.dnskey_source,
+        rdap_ip_version=args.rdap_ip_version,
         html_selectors=args.html_selectors,
         enabled_transformations=_csv(args.transformations) if args.transformations else None,
         tls_expiry=args.tls_expiry,
@@ -123,6 +124,10 @@ def main(argv: list[str] | None = None) -> int:
         default="upstream",
         help="'upstream' reproduces the always-empty attribute-value selectors, "
         "'fixed' matches them (10 html_* features)",
+    )
+    features.add_argument(
+        "--rdap-ip-version", choices=engine.RDAP_IP_VERSIONS, default="upstream",
+        help="use 'fixed' to classify RDAP counts and prefix lengths by IP family",
     )
     features.add_argument(
         "--tls-expiry", choices=("upstream", "collection"), default="upstream",
