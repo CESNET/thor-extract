@@ -17,6 +17,8 @@ Please open a GitHub issue for bug reports and feature requests so we can track 
 
 For quick questions or coordination, ping `@adamhorak` on CESNET Slack.
 
+## Setup
+
 ```bash
 git clone <repo> && cd thor-extract
 
