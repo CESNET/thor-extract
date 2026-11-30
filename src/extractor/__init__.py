@@ -8,7 +8,8 @@ index — live in code we can test and review instead of a `sys.path` shim over 
 submodule.
 
 The default configuration reproduces upstream behaviour exactly; the deviations
-are opt-in (`extractor.init_transformations({"dnskey_source": ..., "html_selectors": ...})`).
+are opt-in via the dnskey_source, html_selectors, and rdap_ip_version settings
+passed to extractor.init_transformations().
 """
 
 from .upstream import LOCAL_PATCHES, UPSTREAM_BRANCH, UPSTREAM_COMMIT, UPSTREAM_REPO

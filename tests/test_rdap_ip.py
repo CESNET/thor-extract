@@ -53,3 +53,16 @@ def test_fixed_mapped_versions_and_prefix_extrema():
                                      (6, "2001:db8::/48"), ("6", "2001:db8::/32"),
                                      ("unknown", "::/128"), (None, "::/128")]]
     assert get_rdap_ip_features(data, fixed=True)[:6] == (2, 2, 0, 24, 32, 48)
+
+
+def test_unknown_version_contributes_to_admin_averages():
+    data = [
+        {"rdap": {"ip_version": "4", "network": None, "entities": None}},
+        {"rdap": {"ip_version": "unknown", "network": None, "entities": {
+            "administrative": [{"name": "Jane", "email": "a@b.co"}],
+        }}},
+    ]
+    fixed = get_rdap_ip_features(data, fixed=True)
+    assert fixed[:6] == (1, 0, 0, 0, 0, 0)
+    assert fixed[6:] == get_rdap_ip_features(data)[6:]
+    assert (fixed[6], fixed[8]) == (2, 3)

@@ -11,6 +11,9 @@ from extractor.transformations.base_transformation import Transformation
 from ._helpers import get_normalized_entropy
 
 
+RDAP_IP_VERSIONS = ("upstream", "fixed")
+
+
 def get_rdap_ip_features(ip_data, *, fixed=False):
     ip_v4_count = 0
     ip_v6_count = 0
@@ -106,7 +109,7 @@ def get_rdap_ip_features(ip_data, *, fixed=False):
 class RDAPAddressTransformation(Transformation):
     def __init__(self, config):
         mode = config.get("rdap_ip_version", "upstream")
-        if mode not in ("upstream", "fixed"):
+        if mode not in RDAP_IP_VERSIONS:
             raise ValueError(f"Unknown rdap_ip_version: {mode!r}")
         self.fixed = mode == "fixed"
 

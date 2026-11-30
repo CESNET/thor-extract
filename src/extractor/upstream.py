@@ -38,6 +38,7 @@ LOCAL_PATCHES = (
 )
 
 KNOWN_UPSTREAM_ISSUES = (
+    "rdap_ip: mapped IPv4 strings counted as IPv6 (behind rdap_ip_version='fixed' here)",
     "get_tags_f: quadratic tag index (fixed here, see LOCAL_PATCHES)",
     "get_elements: attribute-value selectors treated as attribute names, 10 html_* features are "
     "constant 0 (behind html_selectors='fixed' here)",

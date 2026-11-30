@@ -125,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
         "'fixed' matches them (10 html_* features)",
     )
     features.add_argument(
-        "--rdap-ip-version", choices=("upstream", "fixed"), default="upstream",
+        "--rdap-ip-version", choices=engine.RDAP_IP_VERSIONS, default="upstream",
         help="use 'fixed' to classify RDAP counts and prefix lengths by IP family",
     )
     features.add_argument("--transformations", help="comma-separated subset of extractor transformations")
