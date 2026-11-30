@@ -110,6 +110,7 @@ def row_to_raw(row: dict[str, Any]) -> dict[str, Any]:
         },
         "zone": zone,
         "tlsResult": {
+            "collectedAt": row.get("tls_collectedAt"),
             "tlsData": tls.get("tlsData"),
             # DomainRadar keeps the fetched HTML inside tlsResult; our dataset
             # has it in the `http` collector block.

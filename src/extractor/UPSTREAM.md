@@ -47,6 +47,8 @@ reproduce the original feature values. Earlier parity check on 2026‑11‑09: 3
    name and email averages still use all IP entries, including those with unknown versions.
    A /0 remains a valid minimum during aggregation. The output schema represents both a /0
    minimum and a missing network with 0.
+10. `compat.py` and `transformations/tls.py` support opt-in expiry at TLS collection time,
+   retaining static features for expired certificates and omitting the unused certificate lifetime calculation (see `docs/input-mapping.md`).
 
 Known upstream issues kept as features (they change model input, so they are flags, not fixes):
 `dns_dnssec_score` is never computed (DNSSEC is not collected) and `html_num_of_tags` counts

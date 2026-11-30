@@ -63,6 +63,7 @@ class BuildConfig:
     limit: int | None = None
     overwrite: bool = False
     rdap_ip_version: str = "upstream"
+    tls_expiry: str = "upstream"
 
 
 @dataclass
@@ -71,6 +72,8 @@ class BuildStats:
     rows_out: int = 0
     dropped: list[str] = field(default_factory=list)
     errors: dict[str, str] = field(default_factory=dict)
+    tls_chain_rows: int = 0
+    tls_timestamp_rows: int = 0
     batches: int = 0
     elapsed_s: float = 0.0
 
@@ -85,6 +88,7 @@ def init_extractor(config: BuildConfig):
         "data_dir": str(engine.DATA_DIR) + "/",
         "dnskey_source": config.dnskey_source,
         "rdap_ip_version": config.rdap_ip_version,
+        "tls_expiry": config.tls_expiry,
         "html_selectors": config.html_selectors,
     }
     if config.enabled_transformations is not None:
@@ -177,6 +181,8 @@ def _extract_batch(dr, batch: dict[str, list[Any]], config: BuildConfig,
         stats.dropped.extend(str(row["domain"]) for row in kept)
         return None
 
+    if config.tls_expiry == "collection" and "tls_expired_chain" in df:
+        stats.tls_timestamp_rows += df.attrs["tls_usable_timestamp_rows"]
     df = df.reset_index(drop=True)
     for name, unit in TIMEDELTA_COLUMNS.items():
         if name in df.columns and unit == "minutes":
@@ -235,6 +241,13 @@ def build(input_path: Path, output_path: Path, config: BuildConfig) -> BuildStat
     )
 
     input_columns = list(mapping.REQUIRED_COLUMNS) + extra
+    collect_tls = config.tls_expiry == "collection" and "tls_expired_chain" in dict(features)
+    has_tls_time = "tls_collectedAt" in input_names
+    if collect_tls:
+        if not has_tls_time:
+            log.warning("Input lacks tls_collectedAt; TLS expiry will be null for every chain")
+        elif "tls_collectedAt" not in input_columns:
+            input_columns.append("tls_collectedAt")
     total = pf.metadata.num_rows if config.limit is None else min(pf.metadata.num_rows, config.limit)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -245,6 +258,8 @@ def build(input_path: Path, output_path: Path, config: BuildConfig) -> BuildStat
             result = _extract_batch(dr, batch, config, stats, extra)
             if result is None:
                 continue
+            if collect_tls:
+                stats.tls_chain_rows += sum(value is True for value in result.values["tls_has_tls"])
             arrays = [pa.array(result.domains, type=pa.string())]
             for field_ in passthrough_fields:
                 arrays.append(pa.array(result.extras[field_.name], type=field_.type))
@@ -268,7 +283,17 @@ def build(input_path: Path, output_path: Path, config: BuildConfig) -> BuildStat
     if stats.rows_out == 0:
         output_path.unlink(missing_ok=True)
         raise BuildError("no rows were extracted; nothing written")
-    _write_manifest(input_path, output_path, config, stats, features, extra, dr)
+    coverage = None
+    if collect_tls:
+        coverage = {
+            "columnPresent": has_tls_time,
+            "chainRows": stats.tls_chain_rows,
+            "usableTimestampRows": stats.tls_timestamp_rows,
+            "missingOrUnusableTimestampRows": stats.tls_chain_rows - stats.tls_timestamp_rows,
+        }
+        if has_tls_time and stats.tls_chain_rows and not stats.tls_timestamp_rows:
+            log.warning("No output TLS chain has a usable tls_collectedAt; TLS expiry is null for every chain")
+    _write_manifest(input_path, output_path, config, stats, features, extra, dr, coverage)
     return stats
 
 
@@ -280,7 +305,7 @@ def _sha256(path: Path, chunk: int = 1 << 20) -> str:
     return digest.hexdigest()
 
 
-def _write_manifest(input_path, output_path, config, stats, features, extra, dr) -> None:
+def _write_manifest(input_path, output_path, config, stats, features, extra, dr, coverage) -> None:
     manifest = {
         "dataset": output_path.stem,
         "producedBy": "thor-extract",
@@ -310,6 +335,7 @@ def _write_manifest(input_path, output_path, config, stats, features, extra, dr)
             "localPatches": list(engine.LOCAL_PATCHES),
             "dnskeySource": config.dnskey_source,
             "rdapIpVersion": config.rdap_ip_version,
+            "tlsExpiry": config.tls_expiry,
             "htmlSelectors": config.html_selectors,
             "extractionDate": (config.extraction_date or date.today()).isoformat(),
             "enabledTransformations": (
@@ -328,6 +354,8 @@ def _write_manifest(input_path, output_path, config, stats, features, extra, dr)
         "settings": {"batchSize": config.batch_size, "limit": config.limit},
         "elapsedSeconds": stats.elapsed_s,
     }
+    if coverage is not None:
+        manifest["extractor"]["tlsCollectionCoverage"] = coverage
     manifest_path = output_path.with_suffix(output_path.suffix + ".manifest.json")
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
     log.info("manifest written to %s", manifest_path)

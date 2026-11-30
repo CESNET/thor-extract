@@ -69,6 +69,7 @@ def _features(args: argparse.Namespace) -> int:
         rdap_ip_version=args.rdap_ip_version,
         html_selectors=args.html_selectors,
         enabled_transformations=_csv(args.transformations) if args.transformations else None,
+        tls_expiry=args.tls_expiry,
         extraction_date=args.extraction_date,
         passthrough=_csv(args.with_columns) if args.with_columns else (),
         limit=args.limit,
@@ -127,6 +128,10 @@ def main(argv: list[str] | None = None) -> int:
     features.add_argument(
         "--rdap-ip-version", choices=engine.RDAP_IP_VERSIONS, default="upstream",
         help="use 'fixed' to classify RDAP counts and prefix lengths by IP family",
+    )
+    features.add_argument(
+        "--tls-expiry", choices=("upstream", "collection"), default="upstream",
+        help="collection compares expiry at tls_collectedAt and retains static features for the full expired chain",
     )
     features.add_argument("--transformations", help="comma-separated subset of extractor transformations")
     features.add_argument("--extraction-date", type=date.fromisoformat, help="pin the run date (YYYY-MM-DD)")
