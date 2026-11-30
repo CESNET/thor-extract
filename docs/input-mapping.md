@@ -47,8 +47,18 @@ Notes that cost time if missed:
 remaining time to days and stops at the first expired certificate.
 `--tls-expiry collection` compares the optional `tls_collectedAt` instant with
 each certificate's inclusive UTC `not_valid_after`. Any certificate past its end
-sets `tls_expired_chain` to 1. This flag measures expiry only. Static TLS
-features include expired certificates. An absent column, null, invalid value or
-timestamp without a timezone yields a null expiry flag. Other collectors' times
-and `--extraction-date` have no effect on TLS features in this mode.
+sets `tls_expired_chain` to 1. Extraction continues through the full chain,
+so issuer hashes, validity lengths and extension counts can differ from upstream
+vectors used to train a model. The flag only checks certificate end times.
+
+An absent column, null, invalid value or timezone-naive timestamp (including
+a native Parquet timestamp without a timezone) yields null even for a row with
+`tls_has_tls = true`. Consumers requiring complete vectors need an explicit
+missing-value strategy. Zero means the observed chain had no expired certificate.
+Other collectors' times and `--extraction-date` have no effect on these TLS features.
+
 Both modes use the same output schema. The manifest records `extractor.tlsExpiry`.
+When collection-mode TLS features are produced, `extractor.tlsCollectionCoverage`
+records column presence and counts output rows with a chain, with a usable TLS
+timestamp, and with a missing or unusable timestamp. Rows without a chain are
+excluded from all three counts.

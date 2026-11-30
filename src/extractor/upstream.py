@@ -17,7 +17,7 @@ UPSTREAM_AUTHORS = (
 )
 
 LOCAL_PATCHES = (
-    "tls/compat: optional collection-time expiry keeps extracting the full expired chain",
+    "tls/compat: optional collection-time expiry keeps extracting the full expired chain; unused lifetime calculation removed",
     "compat: CompatibilityTransformation takes dnskey_source; dns_has_dnskey can read "
     "zone.hasDNSKEY (upstream reads dnsResult.dnsData.hasDNSKEY, which the collector never sets)",
     "compat: get_safe imported from .util instead of the `common` package (only that one "

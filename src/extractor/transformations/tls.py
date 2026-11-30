@@ -10,7 +10,7 @@ import datetime
 from cryptography import x509
 from cryptography.x509 import Certificate, ExtensionNotFound, ObjectIdentifier, Extension
 from cryptography.x509.oid import ExtensionOID, NameOID
-from pandas import DataFrame, Series, to_datetime
+from pandas import DataFrame, Series, isna, to_datetime
 from pandas.errors import OutOfBoundsDatetime
 
 from extractor.transformations.base_transformation import Transformation
@@ -65,7 +65,7 @@ def _encode_policy(oid: ObjectIdentifier):
 def _collection_time(value):
     if isinstance(value, str):
         value = to_datetime(value, format="ISO8601", errors="coerce")
-    if isinstance(value, datetime.datetime) and value.tzinfo is not None and value.utcoffset() is not None:
+    if isinstance(value, datetime.datetime) and not isna(value) and value.utcoffset() is not None:
         return value.astimezone(datetime.timezone.utc)
     return None
 
@@ -95,9 +95,8 @@ def _make_tls_features(tls_data: dict, collection_date: datetime.datetime | None
     # BASIC FEATURES #
     mean_cert_len = -1
     broken_chain = 0
-    if use_collection:
-        collection_date = _collection_time(tls_data.get("collectedAt"))
-    expired_chain = None if collection_date is None else 0
+    reference_time = _collection_time(tls_data.get("collectedAt")) if use_collection else collection_date
+    expired_chain = None if reference_time is None else 0
 
     # EXTENSION FEATURES #
     total_extension_count = -1
@@ -160,7 +159,7 @@ def _make_tls_features(tls_data: dict, collection_date: datetime.datetime | None
                 country = attr.value
 
         if use_collection:
-            if collection_date is not None and collection_date > valid_to:
+            if reference_time is not None and reference_time > valid_to:
                 expired_chain = 1
         else:
             try:

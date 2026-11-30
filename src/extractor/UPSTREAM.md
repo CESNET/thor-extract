@@ -43,7 +43,7 @@ quirk for quirk. Verified 2026‑11‑09: 3 000 rows of `dataset_v3_analytic` th
    package.
 
 9. `compat.py` and `transformations/tls.py` support opt-in expiry at TLS collection time,
-   retaining static features for expired certificates (see `docs/input-mapping.md`).
+   retaining static features for expired certificates and omitting the unused certificate lifetime calculation (see `docs/input-mapping.md`).
 
 Known upstream issues kept as features (they change model input, so they are flags, not fixes):
 `dns_dnssec_score` is never computed (DNSSEC is not collected) and `html_num_of_tags` counts

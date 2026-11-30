@@ -126,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     features.add_argument(
         "--tls-expiry", choices=("upstream", "collection"), default="upstream",
-        help="use upstream expiry or compare each certificate with tls_collectedAt",
+        help="collection compares expiry at tls_collectedAt and retains static features for the full expired chain",
     )
     features.add_argument("--transformations", help="comma-separated subset of extractor transformations")
     features.add_argument("--extraction-date", type=date.fromisoformat, help="pin the run date (YYYY-MM-DD)")
