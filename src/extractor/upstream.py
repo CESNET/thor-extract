@@ -26,6 +26,7 @@ LOCAL_PATCHES = (
     "extractor: extract_features() refuses to run before init_transformations()",
     "_helpers: EXTRACTION_DATE is honoured by todays_midnight_timestamp() so a rebuild can be "
     "reproducible",
+    "rdap_ip: opt-in family classification and prefix extrema via rdap_ip_version=fixed",
     "html: the tag index is built in one pass over the tree instead of soup.find_all(name) per "
     "tag name (same lists, same order, ~4x faster)",
     "html: selectors that upstream passes as 'attr=\"value\"' to get_elements() are matched "
@@ -37,6 +38,7 @@ LOCAL_PATCHES = (
 )
 
 KNOWN_UPSTREAM_ISSUES = (
+    "rdap_ip: mapped IPv4 strings counted as IPv6 (behind rdap_ip_version='fixed' here)",
     "get_tags_f: quadratic tag index (fixed here, see LOCAL_PATCHES)",
     "get_elements: attribute-value selectors treated as attribute names, 10 html_* features are "
     "constant 0 (behind html_selectors='fixed' here)",

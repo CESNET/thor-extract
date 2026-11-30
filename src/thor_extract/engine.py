@@ -6,6 +6,7 @@ from pathlib import Path
 
 import extractor as engine_package
 from extractor import extractor as pipeline_module
+from extractor.transformations.rdap_ip import RDAP_IP_VERSIONS
 from extractor.upstream import LOCAL_PATCHES, UPSTREAM_BRANCH, UPSTREAM_COMMIT, UPSTREAM_REPO
 
 DATA_DIR = Path(engine_package.__file__).parent / "data"
@@ -17,6 +18,7 @@ __all__ = [
     "DATA_DIR",
     "DNSKEY_SOURCES",
     "HTML_SELECTORS",
+    "RDAP_IP_VERSIONS",
     "LOCAL_PATCHES",
     "UPSTREAM_BRANCH",
     "UPSTREAM_COMMIT",

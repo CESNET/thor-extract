@@ -48,6 +48,7 @@ below 17) and `uv.lock` pins the exact dependency versions — feature values de
 |---|---|---|
 | `--with label,label_tags,…` | none | carry input columns through; types copied from the input |
 | `--dnskey-source zone` | `dnsdata` | `dns_has_dnskey` from `zone.hasDNSKEY` (~6 % of v3 rows) instead of upstream's always-0 |
+| `--rdap-ip-version fixed` | `upstream` | classifies RDAP IPv4/IPv6 counts and shortest/longest prefixes by family and skips unknown versions for these six features |
 | `--html-selectors fixed` | `upstream` | fixes 10 `html_*` features upstream always emits as 0 |
 | `--extraction-date YYYY-MM-DD` | today | pins the date used by age/validity features |
 | `--plugin module[:fn]` | none | registers extra `Transformation` classes |
