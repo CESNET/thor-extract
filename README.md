@@ -11,6 +11,14 @@ provenance and the full list are in [`src/extractor/UPSTREAM.md`](src/extractor/
 Defaults reproduce upstream behaviour exactly (verified: this fork's 3 000-row
 output is table-equal to the submodule's), and every deviation is an opt-in flag.
 
+## Issues and contact
+
+Please open a GitHub issue for bug reports and feature requests so we can track them in one place.
+
+For quick questions or coordination, ping `@adamhorak` on CESNET Slack.
+
+## Setup
+
 ```bash
 git clone <repo> && cd thor-extract
 
