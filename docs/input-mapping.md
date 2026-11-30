@@ -62,3 +62,11 @@ When collection-mode TLS features are produced, `extractor.tlsCollectionCoverage
 records column presence and counts output rows with a chain, with a usable TLS
 timestamp, and with a missing or unusable timestamp. Rows without a chain are
 excluded from all three counts.
+
+In collection mode an unreadable member keeps its original position in the
+reported chain length. Available fields from readable members still contribute
+to static features. An unreadable leaf or root retains the existing missing
+endpoint values (validity length of -1 and hash of the empty issuer). If any
+readable certificate has expired at the observed time, expiry is 1. Otherwise
+an incomplete chain has unknown expiry. A usable timestamp still counts toward
+coverage in that case. Upstream mode retains its original parsing behavior.

@@ -58,10 +58,11 @@ class CompatibilityTransformation:
         "longitudes": "object"
     }
 
-    def __init__(self, dnskey_source: str = "dnsdata"):
+    def __init__(self, dnskey_source: str = "dnsdata", tls_expiry: str = "upstream"):
         # local patch: where dns_has_dnskey comes from (see UPSTREAM.md)
         if dnskey_source not in ("dnsdata", "zone"):
             raise ValueError(f"dnskey_source must be 'dnsdata' or 'zone', got {dnskey_source!r}")
+        self.collection_tls = tls_expiry == "collection"
         self.dnskey_source = dnskey_source
         self.whoisit_bootstrap = Bootstrap(allow_insecure_ssl=False)
         try:
@@ -119,7 +120,7 @@ class CompatibilityTransformation:
             "dns_MX": self._make_mx(dns_data),
             "dns_CNAME": get_safe(dns_data, "CNAME.value"),
             "dns_has_dnskey": 1 if self._has_dnskey(data, dns_data) else 0,
-            "tls": self._make_tls(data),
+            "tls": self._make_tls(data, self.collection_tls),
             "html": get_safe(data, "tlsResult.html") or "",
             "dns_evaluated_on": get_safe(data, "dnsResult.lastAttempt"),
             "rdap_evaluated_on": get_safe(data, "rdapDomainResult.lastAttempt"),
@@ -288,7 +289,7 @@ class CompatibilityTransformation:
         return [{"name": x["value"], "priority": x["priority"]} for x in mx]
 
     @staticmethod
-    def _make_tls(data: dict) -> dict | None:
+    def _make_tls(data: dict, collection=False) -> dict | None:
         """
         Extracts and formats the TLS handshake and certificate data from the raw data.
 
@@ -303,6 +304,8 @@ class CompatibilityTransformation:
             dict | None: A dictionary containing the TLS data. If the TLS data is not present, None is returned.
         """
         def make_certificate(cert_data: dict) -> Certificate | str:
+            if collection and (not isinstance(cert_data, dict) or not isinstance(cert_data.get("derData"), str)):
+                return ""  # Keep the original chain position for an unreadable member.
             data_b64: str = cert_data.get("derData", "")
             dn: str = cert_data.get("dn", "")
 

@@ -128,3 +128,27 @@ def test_upstream_default_and_schema(run):
     assert upstream["tls_leaf_cert_validity_len"].to_pylist() == [-1]
     rounded, _ = run(times, date="2020-01-12", collection=False)
     assert rounded["tls_expired_chain"].to_pylist() == [0]
+
+
+@pytest.mark.parametrize("unreadable", [None, {}, {"derData": None}, {"derData": "broken DER"}])
+def test_unreadable_leaf_preserves_root_and_coverage(run, unreadable):
+    chain = _chain()
+    chain[0] = unreadable
+    times = ["2020-01-02T00:00:00Z", "2020-01-25T00:00:00Z", None]
+    table, coverage = run(times, chain=chain)
+    assert table["tls_expired_chain"].to_pylist() == [None, 1, None]
+    assert table["tls_chain_len"].to_pylist() == [3] * 3
+    assert table["tls_leaf_cert_validity_len"].to_pylist() == [-1] * 3
+    assert table["tls_leaf_authority_hash"].to_pylist() == [hash_md5("")] * 3
+    assert table["tls_root_cert_validity_len"].to_pylist() == [30] * 3
+    assert table["tls_common_name_count"].to_pylist() == [2] * 3
+    assert coverage["usableTimestampRows"] == 2
+
+
+def test_unreadable_root_after_expired_leaf(run):
+    chain = _chain()
+    chain[-1] = {"dn": "unparsed root"}
+    table, _ = run(["2020-01-12T00:00:00Z"], chain=chain)
+    assert table["tls_expired_chain"].to_pylist() == [1]
+    assert table["tls_root_cert_validity_len"].to_pylist() == [-1]
+    assert table["tls_leaf_cert_validity_len"].to_pylist() == [10]

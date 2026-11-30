@@ -8,6 +8,7 @@ __authors__ = [
 import datetime
 
 from cryptography import x509
+from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.x509 import Certificate, ExtensionNotFound, ObjectIdentifier, Extension
 from cryptography.x509.oid import ExtensionOID, NameOID
 from pandas import DataFrame, Series, isna, to_datetime
@@ -70,8 +71,22 @@ def _collection_time(value):
     return None
 
 
+def _certificate_field(cert, name, tolerate_invalid):
+    # cryptography decodes some fields lazily, even after loading DER succeeds.
+    try:
+        return getattr(cert, name)
+    except (ValueError, OverflowError, UnsupportedAlgorithm, x509.DuplicateExtension,
+            x509.UnsupportedGeneralNameType):
+        if tolerate_invalid:
+            return None
+        raise
+
+
 def _make_tls_features(tls_data: dict, collection_date: datetime.datetime | None, use_collection=False):
     row = Series(dtype=object, index=TLSTransformation.all_columns)
+
+    if use_collection:
+        row["usable_timestamp"] = False
 
     if tls_data is None:
         row["tls_has_tls"] = False
@@ -128,6 +143,9 @@ def _make_tls_features(tls_data: dict, collection_date: datetime.datetime | None
         row["tls_has_tls"] = False
         return row
 
+    if use_collection:
+        row["usable_timestamp"] = reference_time is not None
+    incomplete = False
     mean_len = 0
     cert_counter = 0
 
@@ -135,22 +153,28 @@ def _make_tls_features(tls_data: dict, collection_date: datetime.datetime | None
     for cert in all_certs:
         cert_counter += 1
 
-        # Validity length
-        valid_from = cert.not_valid_before_utc
-        valid_to = cert.not_valid_after_utc
-        if valid_from is None or valid_to is None:
-            validity_len = None
-        else:
-            validity_len = int((valid_to - valid_from).total_seconds())
-        validity_len = round(int(validity_len) / (60 * 60 * 24))
-        if validity_len < 0:
-            broken_chain = 1
-            break
+        if use_collection and not isinstance(cert, Certificate):
+            incomplete = True
+            continue
 
-        # Parse issuer info
-        issuer = cert.issuer
+        valid_from = _certificate_field(cert, "not_valid_before_utc", use_collection)
+        valid_to = _certificate_field(cert, "not_valid_after_utc", use_collection)
+        if use_collection and (valid_from is None or valid_to is None):
+            incomplete = True
+        validity_len = -1
+        if valid_from is not None and valid_to is not None:
+            validity_len = round((valid_to - valid_from).total_seconds() / (60 * 60 * 24))
+            if validity_len < 0:
+                broken_chain = 1
+                if not use_collection:
+                    break
+                incomplete = True
+
+        issuer = _certificate_field(cert, "issuer", use_collection)
+        if issuer is None:
+            incomplete = True
         common_name, organization, country = None, None, None
-        for attr in issuer:
+        for attr in issuer or ():
             if attr.oid == NameOID.COMMON_NAME:
                 common_name = attr.value
             elif attr.oid == NameOID.ORGANIZATION_NAME:
@@ -159,7 +183,7 @@ def _make_tls_features(tls_data: dict, collection_date: datetime.datetime | None
                 country = attr.value
 
         if use_collection:
-            if reference_time is not None and reference_time > valid_to:
+            if reference_time is not None and valid_to is not None and reference_time > valid_to:
                 expired_chain = 1
         else:
             try:
@@ -172,12 +196,16 @@ def _make_tls_features(tls_data: dict, collection_date: datetime.datetime | None
                 expired_chain = 1
                 break
 
+        extensions = _certificate_field(cert, "extensions", use_collection)
+        if extensions is None:
+            incomplete = True
+
         if cert_counter == 1:
             # The leaf certificate comes first
             leaf_cert_organization = organization
             leaf_crt_validity_len = validity_len
             # leaf_cert_time_to_live = time_to_expire
-            if _cert_is_self_signed(cert):
+            if extensions is not None and _cert_is_self_signed(cert):
                 is_self_signed = 1
         elif cert_counter == len(all_certs):
             # The root certificate comes last
@@ -192,9 +220,11 @@ def _make_tls_features(tls_data: dict, collection_date: datetime.datetime | None
         mean_cert_len = mean_len / cert_counter
 
         # EXTENSIONS #
-        total_extension_count += len(cert.extensions)
+        if extensions is None:
+            continue
+        total_extension_count += len(extensions)
         extension: Extension
-        for extension in cert.extensions:
+        for extension in extensions:
             if extension.critical:
                 critical_extensions += 1
 
@@ -248,7 +278,7 @@ def _make_tls_features(tls_data: dict, collection_date: datetime.datetime | None
     row["tls_root_cert_validity_len"] = root_crt_validity_len
     row["tls_leaf_cert_validity_len"] = leaf_crt_validity_len
     row["tls_broken_chain"] = broken_chain
-    row["tls_expired_chain"] = expired_chain
+    row["tls_expired_chain"] = None if incomplete and expired_chain != 1 else expired_chain
     row["tls_total_extension_count"] = total_extension_count
     row["tls_critical_extensions"] = critical_extensions
     row["tls_with_policies_crt_count"] = any_policy_cnt
@@ -317,7 +347,10 @@ class TLSTransformation(Transformation):
 
     def transform(self, df: DataFrame) -> DataFrame:
         date = None if self.use_collection else todays_midnight_timestamp()
-        df[TLSTransformation.all_columns] = df["tls"].apply(_make_tls_features, args=(date, self.use_collection))
+        features = df["tls"].apply(_make_tls_features, args=(date, self.use_collection))
+        if self.use_collection:
+            df.attrs["tls_usable_timestamp_rows"] = int(features.pop("usable_timestamp").sum())
+        df[self.all_columns] = features[self.all_columns]
         return df
 
     @property

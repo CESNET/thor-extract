@@ -181,6 +181,8 @@ def _extract_batch(dr, batch: dict[str, list[Any]], config: BuildConfig,
         stats.dropped.extend(str(row["domain"]) for row in kept)
         return None
 
+    if config.tls_expiry == "collection" and "tls_expired_chain" in df:
+        stats.tls_timestamp_rows += df.attrs["tls_usable_timestamp_rows"]
     df = df.reset_index(drop=True)
     for name, unit in TIMEDELTA_COLUMNS.items():
         if name in df.columns and unit == "minutes":
@@ -258,7 +260,6 @@ def build(input_path: Path, output_path: Path, config: BuildConfig) -> BuildStat
                 continue
             if collect_tls:
                 stats.tls_chain_rows += sum(value is True for value in result.values["tls_has_tls"])
-                stats.tls_timestamp_rows += sum(value is not None for value in result.values["tls_expired_chain"])
             arrays = [pa.array(result.domains, type=pa.string())]
             for field_ in passthrough_fields:
                 arrays.append(pa.array(result.extras[field_.name], type=field_.type))

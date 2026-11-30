@@ -92,7 +92,9 @@ def init_transformations(config: dict):
     global _enabled_transformations, _added_columns_names, _added_columns_with_types, _all_columns_with_types
     global _compat_transformation
 
-    _compat_transformation = CompatibilityTransformation(config.get("dnskey_source", "dnsdata"))
+    _compat_transformation = CompatibilityTransformation(
+        config.get("dnskey_source", "dnsdata"), config.get("tls_expiry", "upstream")
+    )
     _set_extraction_date(config.get("extraction_date"))
 
     enabled_transformation_ids: Iterable[str] | None = config.get("enabled_transformations", None)
